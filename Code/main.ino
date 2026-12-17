@@ -27,9 +27,6 @@ enum SystemState {
 
 SystemState currentState = BOOTING;
 
-//float measuredZeroWind_V = 0.2;
-
-
 struct SensorReadings {
   float DHT_temp;
   float BMP_temp;
@@ -112,7 +109,6 @@ SensorReadings readSensors() {
   } else {
       float windVolts = ((float)rawWind * 3.3) / 4095.0;
       
-      // Resetting back to your original baseline code
       float zeroWind_V = 1.29; 
       float windMPH = 0.0;
 
@@ -122,7 +118,6 @@ SensorReadings readSensors() {
           windMPH = 0.0; 
       }
 
-      // Lowering your old threshold clamp to 0.0 so your data doesn't get wiped out!
       if (isnan(windMPH) || windMPH < 0.0) {
           windMPH = 0.0;
       }
@@ -155,7 +150,7 @@ void DHT_Startup() {
     Serial.println("dht22 no connecto :(");
     currentState = READ_ERROR;
   } else {
-    Serial.println("DHT22 Connected and Sending Data.");
+    Serial.println("DHT22 = connectero");
   }
 }
 
@@ -192,7 +187,7 @@ void connectWithTimeout() {
 void WiFiReconnectorTask(void* pvParameters) {
   for (;;) {
     if (WiFi.status() != WL_CONNECTED) {
-      Serial.println("[WiFi Task] Connection lost. Retrying...");
+      Serial.println("wifi = lost, me (wifi task) = guidance");
 
       for (int i = 0; i < 2; i++) {
         struct tm timeinfo;
@@ -208,7 +203,7 @@ void WiFiReconnectorTask(void* pvParameters) {
         }
 
         if (WiFi.status() == WL_CONNECTED) {
-          Serial.println("[WiFi Task] Connected!");
+          Serial.println("wifi = guided, me (wifi task) = mentor of wifi");
           vTaskDelay(100 / portTICK_PERIOD_MS);
           configTime(0, 0, ntpServer);
           break;
@@ -230,12 +225,12 @@ void setup() {
     ;
 
   setBuiltInLED(BOOTING);
-  Serial.println("--- ESP32-S3 Weather Station ---");
+  Serial.println("weather balloon station :)");
 
   Wire.begin();
 
   if (!bmp.begin(0x76) && !bmp.begin(0x77)) {
-    Serial.println("BMP not found!");
+    Serial.println("bmp go bleh");
     currentState = HARDWARE_FIX;
     setBuiltInLED(HARDWARE_FIX);
   }
@@ -254,7 +249,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   connectWithTimeout();
 
-  Serial.println("Sensors Initialized.");
+  Serial.println("sensors exiting :P");
 
   xTaskCreatePinnedToCore(
     WiFiReconnectorTask,
@@ -275,22 +270,6 @@ void setup() {
       while (1);
     }
 
-    //Serial.println("Calibrating wind sensor baseline... keep air still!");
-    //long totalRawWind = 0;
-    //for (int i = 0; i < 20; i++) {
-    //  totalRawWind += analogRead(A7);
-    //  delay(100);
-    //}
-    //float avgRawWind = (float)totalRawWind / 20.0;
-    //measuredZeroWind_V = (avgRawWind * 3.3) / 4095.0;
-
-    //measuredZeroWind_V += 0.05; 
-    
-    //Serial.print("Wind baseline calibration locked at: ");
-    //Serial.print(measuredZeroWind_V);
-    //Serial.println(" Volts.");
-
-
     Wire.setClock(100000L);
 
     analogReadResolution(12);
@@ -301,7 +280,7 @@ int WindGust = 0;
 void printInternalTime() {
   struct tm timeinfo;
   if (!getLocalTime(&timeinfo)) {
-    Serial.println("Time not set yet (sync with NTP first or wait for GPS lock)");
+    Serial.println("pls wait broski, time not working yet");
     return;
   }
   Serial.print(&timeinfo, "%d%H%Mz");
@@ -310,7 +289,7 @@ void printInternalTime() {
 String giveInternalTime() {
   struct tm timeinfo;
   if (!getLocalTime(&timeinfo)) {
-    return "Time not set yet (sync with NTP first)";
+    return "pls wait broskido, time not working yet";
   }
   
   char buffer[16];
