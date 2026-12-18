@@ -70,7 +70,7 @@ SensorReadings readSensors() {
   float bmpTemp = bmp.readTemperature();
   float humidity = dht.readHumidity();
   float pressure = bmp.readPressure();
-  int rawWind = analogRead(A7);
+  int rawWind = analogRead(A3);
 
   SensorReadings result;
 
@@ -103,28 +103,24 @@ SensorReadings readSensors() {
     result.pressure = hectoPascals;
   }
 
-  if (isnan(rawWind)) {
-    currentState = READ_ERROR;
-    result.wind_speed = ERR_VAL;
+  float RV_WindVolts = (rawWind * 3.3) / 4095.0; 
+
+  float zeroWindVolts = .525 + (0.0075 * bmpTemp); 
+
+  float noiseBuffer = 0.045; 
+  float windMPH = 0.0;
+
+  if (RV_WindVolts > (zeroWindVolts + noiseBuffer)) {
+      windMPH = pow(((RV_WindVolts - zeroWindVolts) / 0.23), 2.72);
   } else {
-      float windVolts = ((float)rawWind * 3.3) / 4095.0;
-      
-      float zeroWind_V = 1.29; 
-      float windMPH = 0.0;
-
-      if (windVolts > zeroWind_V) {
-        windMPH = (windVolts - zeroWind_V) * 33.3; 
-      } else {
-          windMPH = 0.0; 
-      }
-
-      if (isnan(windMPH) || windMPH < 0.0) {
-          windMPH = 0.0;
-      }
-      result.wind_speed = windMPH;
+      windMPH = 3.0; 
   }
 
+  if (isnan(windMPH) || windMPH < 0.0) {
+      windMPH = 0.0;
+  }
 
+  result.wind_speed = windMPH - 3.0;
 
   if (gps.location.isValid()) {
     result.latitude = gps.location.lat();
@@ -150,7 +146,7 @@ void DHT_Startup() {
     Serial.println("dht22 no connecto :(");
     currentState = READ_ERROR;
   } else {
-    Serial.println("DHT22 = connectero");
+    Serial.println("DHT22 Connected and Sending Data.");
   }
 }
 
@@ -185,7 +181,7 @@ void connectWithTimeout() {
 }
 
 void WiFiReconnectorTask(void* pvParameters) {
-  for (;;) {
+  while (true) {
     if (WiFi.status() != WL_CONNECTED) {
       Serial.println("wifi = lost, me (wifi task) = guidance");
 
@@ -203,7 +199,7 @@ void WiFiReconnectorTask(void* pvParameters) {
         }
 
         if (WiFi.status() == WL_CONNECTED) {
-          Serial.println("wifi = guided, me (wifi task) = mentor of wifi");
+          Serial.println("wifi = taught, me = mentor");
           vTaskDelay(100 / portTICK_PERIOD_MS);
           configTime(0, 0, ntpServer);
           break;
@@ -218,16 +214,22 @@ void WiFiReconnectorTask(void* pvParameters) {
 const int BATCH_SIZE = 25;
 String packetBatch[BATCH_SIZE];
 
+#define ptt_pin A2
+
 void setup() {
   Serial.begin(115200);
   unsigned long start = millis();
   while (!Serial && millis() - start < 3000)
-    ;
+    delay(10);
 
   setBuiltInLED(BOOTING);
-  Serial.println("weather balloon station :)");
+  Serial.println("arduuno wether staton :)");
 
   Wire.begin();
+
+  Wire.setTimeOut(1000);
+  Wire.setClock(400000L);
+
 
   if (!bmp.begin(0x76) && !bmp.begin(0x77)) {
     Serial.println("bmp go bleh");
@@ -249,38 +251,38 @@ void setup() {
   WiFi.mode(WIFI_STA);
   connectWithTimeout();
 
-  Serial.println("sensors exiting :P");
+  Serial.println("sensors existing");
 
   xTaskCreatePinnedToCore(
     WiFiReconnectorTask,
     "WiFiTask",
-    4096,
+    8192,
     NULL,
     1,
     NULL,
     tskNO_AFFINITY);
 
-    for (int i = 0; i < BATCH_SIZE; i++) {
-      packetBatch[i].reserve(100); 
-    }
+  for (int i = 0; i < BATCH_SIZE; i++) {
+    packetBatch[i].reserve(100); 
+  }
 
-    if (!mcp.begin(0x64)) {
-      Serial.println("dac missing");
-      currentState = HARDWARE_FIX;
-      while (1);
-    }
+  if (!mcp.begin(0x64)) {
+    Serial.println("dac go bleh");
+    currentState = HARDWARE_FIX;
+    while (true);
+  }
 
-    Wire.setClock(100000L);
+  analogReadResolution(12);
 
-    analogReadResolution(12);
+  pinMode(ptt_pin, OUTPUT);
+
+  digitalWrite(ptt_pin, LOW);
 }
-
-int WindGust = 0;
 
 void printInternalTime() {
   struct tm timeinfo;
   if (!getLocalTime(&timeinfo)) {
-    Serial.println("pls wait broski, time not working yet");
+    Serial.println("tim not set yet :( pls wait for me to fix time broski");
     return;
   }
   Serial.print(&timeinfo, "%d%H%Mz");
@@ -289,7 +291,7 @@ void printInternalTime() {
 String giveInternalTime() {
   struct tm timeinfo;
   if (!getLocalTime(&timeinfo)) {
-    return "pls wait broskido, time not working yet";
+    return "tim not set yet :( pls wait for me to fix time broski";
   }
   
   char buffer[16];
@@ -305,7 +307,7 @@ String formatTemp(float tempCelsius) {
 
   int tempRounded = (int)round(tempCelsius * 1.8 + 32); 
   char buffer[16];
-  sprintf(buffer, "%03d", tempRounded % 1000); 
+  snprintf(buffer, sizeof(buffer), "%03d", tempRounded % 1000); 
   return String(buffer); 
 } 
 
@@ -314,7 +316,7 @@ String formatPressure(float pressure) {
 
   int pressureRounded = (int)round(pressure * 10); 
   char buffer[16];
-  sprintf(buffer, "%05d", pressureRounded % 100000); 
+  snprintf(buffer, sizeof(buffer), "%05d", pressureRounded % 100000); 
   return String(buffer); 
 } 
 
@@ -323,21 +325,18 @@ String formatHumidity(float humidity) {
 
   int humidityRounded = (int)round(humidity); 
   char buffer[16];
-  sprintf(buffer, "%02d", humidityRounded % 100); 
+  snprintf(buffer, sizeof(buffer), "%02d", humidityRounded % 100); 
   return String(buffer); 
 } 
 
-String formatWindSpeed(double rawSpeedMs) {
-  double speedMph = rawSpeedMs; 
-
-  int roundedSpeed = (int)(speedMph + 0.5);
+String formatWindSpeed(double speedMph) {
+  int roundedSpeed = (int)((speedMph + 0.5) * 0.868976);
 
   if (roundedSpeed < 0) roundedSpeed = 0;
   if (roundedSpeed > 999) roundedSpeed = 999;
 
-  char buffer[6]; 
-
-  sprintf(buffer, "%03d", roundedSpeed);
+  char buffer[8]; 
+  snprintf(buffer, sizeof(buffer), "%03d", roundedSpeed);
 
   return String(buffer);
 }
@@ -352,8 +351,19 @@ String formatWindDir(double rawHeading) {
 
   char buffer[6];
 
-  sprintf(buffer, "%03d", heading);
+  snprintf(buffer, sizeof(buffer), "%03d", heading);
 
+  return String(buffer);
+}
+
+String formatAltitude(double meters) {
+  int feet = (int)round(meters * 3.28084);
+  
+  if (feet < 0) feet = 0;
+  if (feet > 999999) feet = 999999;
+  
+  char buffer[8];
+  snprintf(buffer, sizeof(buffer), "%06d", feet);
   return String(buffer);
 }
 
@@ -392,51 +402,56 @@ void loop() {
     lastTime = millis();
     SensorReadings data = readSensors();
 
-    if (data.wind_speed > WindGust) {
-      WindGust = data.wind_speed;
-    }
-
     if (!gps.location.isValid()) {
       Serial.println("gps is looking for satelites :O (" + String(gps.satellites.value()) + " satellites found)");
       currentState = READ_ERROR;
     }
 
 
-    String currentPacket = "@" + giveInternalTime();
+    String currentPacket = "KJ5JSF-11>APRS,WIDE2-1:@" + giveInternalTime();
     if (gps.location.isValid()) {
       int latDeg = (int)data.latitude;
       double latMin = (fabs(data.latitude) - abs(latDeg)) * 60.0;
 
       char latStr[16];
-      sprintf(latStr, "%02d%05.2f%c", abs(latDeg), latMin, (data.latitude >= 0) ? 'N' : 'S');
+      snprintf(latStr, sizeof(latStr), "%02d%05.2f%c", abs(latDeg), latMin, (data.latitude >= 0) ? 'N' : 'S');
 
       int lngDeg = (int)data.longitude;
       double lngMin = (fabs(data.longitude) - abs(lngDeg)) * 60.0;
 
       char lngStr[16];
-      sprintf(lngStr, "%03d%05.2f%c", abs(lngDeg), lngMin, (data.longitude >= 0) ? 'E' : 'W');
+      snprintf(lngStr, sizeof(lngStr), "%03d%05.2f%c", abs(lngDeg), lngMin, (data.longitude >= 0) ? 'E' : 'W');
 
       currentPacket += String(latStr) + "/" + String(lngStr) + "_";
     } else {
       currentPacket += "0000.00N/00000.00W_";
     }
 
-    currentPacket += formatWindDir(data.wind_dir) + "/" + formatWindSpeed(data.wind_speed) + "t" + formatTemp(data.BMP_temp) + "h" + formatHumidity(data.humidity) + "b" + formatPressure(data.pressure) + "\n";
+    currentPacket += formatWindDir(data.wind_dir) + "/" + formatWindSpeed(data.wind_speed) + "t" + formatTemp(data.BMP_temp) + "h" + formatHumidity(data.humidity) + "b" + formatPressure(data.pressure);
 
-    Serial.print(currentPacket);
+    String altTag = "000000";
+    if (gps.altitude.isValid()) {
+      altTag = formatAltitude(gps.altitude.meters());
+    }
+
+    currentPacket += "/A=" + altTag;
+
+    Serial.println(currentPacket);
 
     if (packetCounter < BATCH_SIZE) {
       packetBatch[packetCounter] = currentPacket;
       packetCounter++;
     }
     if (packetCounter >= BATCH_SIZE) {
-      Serial.println("\nSending batch");
+      Serial.println("\n batch be sending");
 
       String fullBatch = "";
       fullBatch.reserve(3000);
       for (int i = 0; i < BATCH_SIZE; i++) {
         fullBatch += packetBatch[i];
       }
+
+      digitalWrite(ptt_pin, HIGH);
       
       for (int i = 0; i < fullBatch.length(); i++) {
         char currentLetter = fullBatch.charAt(i);
@@ -450,13 +465,31 @@ void loop() {
           MCP4728_VREF_VDD,   
           MCP4728_GAIN_2X, 
           MCP4728_PD_MODE_NORMAL, 
-          true                
+          false
         );
+
+        delayMicroseconds(40);
+        mcp.setChannelValue(
+          MCP4728_CHANNEL_A, 
+          0, 
+          MCP4728_VREF_VDD,   
+          MCP4728_GAIN_2X, 
+          MCP4728_PD_MODE_NORMAL, 
+          false
+        );
+        delayMicroseconds(10);
+
+        if (i % 50 == 0) {
+          vTaskDelay(1 / portTICK_PERIOD_MS);
+        }
       }
+
+      digitalWrite(ptt_pin, LOW);
+      
       packetCounter = 0;
     }
     if (currentState == HARDWARE_FIX) {
-      Serial.println("check wiring and whether sensors are on");
+      Serial.println("rahhh wiring sensors bad D:");
     }
     if (currentState == READ_ERROR) {
       Serial.println("error reading sensors");
