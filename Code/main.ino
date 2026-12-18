@@ -146,7 +146,7 @@ void DHT_Startup() {
     Serial.println("dht22 no connecto :(");
     currentState = READ_ERROR;
   } else {
-    Serial.println("DHT22 Connected and Sending Data.");
+    Serial.println("dht go bleh");
   }
 }
 
@@ -199,7 +199,7 @@ void WiFiReconnectorTask(void* pvParameters) {
         }
 
         if (WiFi.status() == WL_CONNECTED) {
-          Serial.println("wifi = taught, me = mentor");
+          Serial.println("wifi = taught, me (wifi task) = mentor");
           vTaskDelay(100 / portTICK_PERIOD_MS);
           configTime(0, 0, ntpServer);
           break;
