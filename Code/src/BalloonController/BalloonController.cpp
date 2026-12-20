@@ -1,0 +1,148 @@
+/*
+ * BalloonController.cpp - Controller library for Launchpad's weather balloon
+ * project.
+ * Written by Aidan McMillan, December 19, 2026
+ * Released into the public domain.
+ */
+
+#include "BalloonController.h"
+
+#include "../Logger/Logger.h"
+
+#include "Arduino.h"
+
+#include <Adafruit_BMP280.h>
+#include <Adafruit_MCP4728.h>
+#include <Adafruit_Sensor.h>
+#include <DHT.h>
+#include <TinyGPSPlus.h>
+#include <WiFi.h>
+#include <Wire.h>
+#include <math.h>
+
+#define DHT22_PIN D2
+#define DHTTYPE DHT22
+
+Logger log(Serial);
+
+SystemState BalloonController::getState() { return _state; }
+
+void BalloonController::_setState(SystemState newState) {
+  this->_state = newState;
+
+  switch (newState) {
+  case SystemState::INIT:
+    neopixelWrite(LED_PIN, 0, 0, indicatorBrightness);
+    break;
+  case SystemState::OK:
+    neopixelWrite(LED_PIN, 0, indicatorBrightness, 0);
+    break;
+  case SystemState::ERR:
+    neopixelWrite(LED_PIN, indicatorBrightness, 0, 0);
+    break;
+  }
+}
+
+void BalloonController::_initBMP() {
+  if (bmp.begin(0x76) || bmp.begin(0x77)) {
+    log.log(LogLevel::INFO, "bmp280", "Initialized over I2C.");
+  } else {
+    log.log(LogLevel::ERR, "bmp280", "Error initializing. Check wiring.");
+    _setState(SystemState::ERR);
+  }
+
+  bmp.setSampling(Adafruit_BMP280::MODE_NORMAL, Adafruit_BMP280::SAMPLING_X2,
+                  Adafruit_BMP280::SAMPLING_X16, Adafruit_BMP280::FILTER_X16,
+                  Adafruit_BMP280::STANDBY_MS_500);
+}
+
+void BalloonController::_initDHT() {
+  Serial1.setRxBufferSize(2048);
+  Serial1.begin(115200, SERIAL_8N1, 7, 8, false);
+
+  while (!Serial1.available())
+    delay(10);
+
+  dht.begin();
+  float h = dht.readHumidity();
+  float t = dht.readTemperature();
+
+  if (isnan(h) || isnan(t)) {
+    log.log(
+        LogLevel::ERR, "dht22",
+        "Error reading data. Check wiring.\nHumidity: %f\nTemperature: %f\n",
+        [ h, t ]);
+    _setState(SystemState::ERR);
+  } else {
+    log.log(LogLevel::INFO, "dht22", "Connected and Sending Data.");
+  }
+}
+
+void BalloonController::_initMCP() {
+  if (!mcp.begin(0x64)) {
+    log.log(LogLevel::ERR, "mcp4728", "Error initializing.");
+    _setState(SystemState::ERR);
+  }
+}
+
+BalloonController::BalloonController() {
+  _setState(SystemState::INIT);
+
+  Serial.begin(115200);
+
+  while (!Serial.available())
+    delay(10);
+
+  log.log(LogLevel::INFO, "main", "Initializing system...");
+
+  Wire.begin();
+
+  _initMCP();
+  _initTimeSync();
+  _initBMP();
+  _initDHT();
+
+  if (getState() == SystemState::ERR) {
+    log.log(LogLevel::ERR, "main", "An error occurred during setup. Halting.");
+    while (true)
+      delay(100);
+  }
+
+  log.log(LogLevel::INFO, "main", "All systems initialized.");
+  _setState(SystemState::OK);
+}
+
+void BalloonController::_initTimeSync() {
+  WiFi.mode(WIFI_STA);
+  log.log(LogLevel::INFO, "time-sync", "Syncing time...");
+
+  for (int i = 0; i < sizeof(_networks); i++) {
+    const net = nets[i];
+    log.log(LogLevel::DEBUG, "time-sync", "Attempting to connect to %s",
+            [net.ssid]);
+    WiFi.begin(net.pass, net.ssid);
+
+    unsigned long startAttemptTime = millis();
+
+    while (WiFi.status() != WL_CONNECTED &&
+           millis() - startAttemptTime < 20000) {
+      delay(500);
+      Serial.print(".");
+    }
+
+    Serial.println();
+
+    if (WiFi.status() == WL_CONNECTED) {
+      log.log(LogLevel::INFO, "time-sync", "Connected to %s\n",
+              [WiFi.SSID().c_str()]);
+      configTime(0, 0, NTP_SERVER);
+      WiFi.disconnect();
+      return;
+    }
+
+    log.log(LogLevel::WARN, "time-sync",
+            "Connection attempt failed to network: %s\n", [net.ssid]);
+  }
+
+  log.log(LogLevel::ERR, "time-sync", "All connection attempts failed.");
+}
