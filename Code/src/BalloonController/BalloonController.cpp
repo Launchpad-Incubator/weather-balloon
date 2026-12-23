@@ -93,23 +93,19 @@ SensorReadings BalloonController::readSensors() {
   SensorReadings result;
 
   if (isnan(temperature)) {
-    result.temperature = -99;
     _setState(SystemState:ERR);
     log.error("main", "An error occurred trying to read the BMP");
-  } else {
-    result.temperature = temperature;
-  }
+  }  
+  result.temperature = temperature;
 
   if (isnan(humidity)) {
-    result.humidity = -1;
     _setState(SystemState:ERR);
     log.error("main", "An error occurred trying to read the DHT");
-  } else {
-    result.humidity = humidity;
   }
+  result.humidity = humidity;
 
   if (isnan(pressure)) {
-    result.pressure = -1;
+    result.pressure = NAN;
     _setState(SystemState:ERR);
     log.error("main", "An error occurred trying to read the BMP");
   } else {
@@ -127,26 +123,21 @@ SensorReadings BalloonController::readSensors() {
     result.longitude = lng;
     result.wind_dir = windDir;
   } else {
-    result.latitude = -12345678901.23;
-    result.longitude = 0;
-    result.wind_dir = 0;
+    result.latitude = NAN;
+    result.longitude = NAN;
+    result.wind_dir = NAN;
   }
   
   return result;
 }
 
 char* BalloonController::formatReadings(SensorReadings readings) {
-  float temperatureC = readings.temperature;
-  float rawHumidity = readings.humidity;
-  float pressureHP = readings.pressure;
+  float temperature = readings.temperature;
+  float humidity = readings.humidity;
+  float pressure = readings.pressure;
   double lat = readings.latitude;
   double lng = readings.longitude;
   float wind_dir = readings.wind_dir;
-  //wind later
-  
-  int temperature = (int)round(temperatureCelsius * 1.8 + 32);
-  int pressure = (int)round(pressureHectoPascals * 10);
-  int humidity = (int)round(humidityUnrounded);
   //wind later
 
   char humBuff[16];
@@ -156,16 +147,16 @@ char* BalloonController::formatReadings(SensorReadings readings) {
   char lngBuff[16] = "...";
   //wind later
 
-  if (temperatureC > -99) {
-    snprintf(tempBuff, sizeof(tempBuff), "t%03d", temperature % 1000); 
+  if (!isnan(temperatureC)) {
+    snprintf(tempBuff, sizeof(tempBuff), "t%03d", (int)round(temperature * 1.8 + 32) % 1000); 
   }
-  if (pressure > -1) {
-    snprintf(pressBuff, sizeof(pressBuff), "b%05d", pressure % 100000); 
+  if (!isnan(pressure)) {
+    snprintf(pressBuff, sizeof(pressBuff), "b%05d", (int)round(pressure * 10) % 100000); 
   }
-  if (humidity > -1) {
-    snprintf(humBuff, sizeof(humBuff), "h%02d", humidity % 100);
+  if (!isnan(humidity)) {
+    snprintf(humBuff, sizeof(humBuff), "h%02d", (int)round(humidity) % 100);
   }
-  if (lat > -12345678901.23) {
+  if (!isnan(lat)) {
     int latDeg = (int)lat;
     double latMin = (fabs(data.latitude) - abs(latDeg)) * 60.0;
     snprintf(latBuff, sizeof(latBuff), "%02d%05.2f%c", abs(latDeg), latMin, (data.latitude >= 0) ? 'N' : 'S';
