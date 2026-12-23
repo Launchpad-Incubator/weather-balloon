@@ -176,7 +176,7 @@ char* BalloonController::formatReadings(SensorReadings readings) {
   }
   //wind later
 
-  char resultBuff[23 + strlen(tempBuff) + strlen(pressBuff) + strlen(humBuff) + 2];
+  char resultBuff[16 + strlen(latBuff) + strlen(lngBuff) + strlen(tempBuff) + strlen(pressBuff) + strlen(humBuff) + 2];
   snprintf(resultBuff, sizeof(resultBuff), "@......z%s/%s_.../...%s%s%s", latBuff, lngBuff, tempBuff, humBuff, pressBuff);
 
   return resultBuff;
