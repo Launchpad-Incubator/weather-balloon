@@ -85,6 +85,44 @@ void BalloonController::_initMCP() {
   }
 }
 
+SensorReadings BaloonController::readSensors() {
+  float humidity = dht.readHumidity();
+  float BMPTemp = bmp.readTemperature();
+  float pressure = bmp.readPressure();
+  // wind stuff later
+
+  SensorReadings result;
+
+  if (isnan(BMPTemp)) {
+    result.BMP_temp = -1;
+    _setState(SystemState:ERR);
+    log.error("main", "An error occurred trying to read the BMP");
+  } else {
+    result.BMP_temp = BMPTemp;
+  }
+
+  if (isnan(humidity)) {
+    result.humidity = -1;
+    _setState(SystemState:ERR);
+    log.error("main", "An error occurred trying to read the DHT");
+  } else {
+    result.humidity = humidity;
+  }
+
+  if (isnan(pressure)) {
+    result.pressure = -1;
+    _setState(SystemState:ERR);
+    log.error("main", "An error occurred trying to read the BMP");
+  } else {
+    float hectoPascals = (pressure / 100.0);
+    result.pressure = hectoPascals;
+  }
+
+  // wind later
+  
+  return result;
+}
+
 BalloonController::BalloonController() {
   _setState(SystemState::INIT);
 
