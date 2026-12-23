@@ -39,7 +39,7 @@ struct NetworkInfo {
 };
 
 struct SensorReadings {
-  float BMP_temp;
+  float temperature;
   float humidity;
   float pressure;
   double latitude;
