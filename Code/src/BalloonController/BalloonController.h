@@ -70,6 +70,7 @@ private:
   void _initDHT();
   void _initMCP();
   void _initTransmitter();
+  void _initGPS();
 
   // Devices
   DHT dht(DHT22_PIN, DHTTYPE);
