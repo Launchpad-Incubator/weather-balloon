@@ -89,8 +89,6 @@ SensorReadings BalloonController::readSensors() {
   float humidity = dht.readHumidity();
   float temperature = bmp.readTemperature();
   float pressure = bmp.readPressure();
-  // wind stuff later
-  // gps
 
   SensorReadings result;
 
@@ -120,7 +118,19 @@ SensorReadings BalloonController::readSensors() {
   }
 
   // wind later
-  // gps do soon
+  
+  if (gps.location.isValid()) {
+    double lat = gps.location.lat();
+    double lng = gps.location.lng();
+    float windDir = fmod(gps.course.deg() + 180, 360);
+    result.latitude = lat;
+    result.longitude = lng;
+    result.wind_dir = windDir;
+  } else {
+    result.latitude = -12345678901.23;
+    result.longitude = 0;
+    result.wind_dir = 0;
+  }
   
   return result;
 }
@@ -129,17 +139,22 @@ char* BalloonController::formatReadings(SensorReadings readings) {
   float temperatureC = readings.temperature;
   float rawHumidity = readings.humidity;
   float pressureHP = readings.pressure;
-  //gps and wind later
+  double lat = readings.latitude;
+  double lng = readings.longitude;
+  float wind_dir = readings.wind_dir;
+  //wind later
   
   int temperature = (int)round(temperatureCelsius * 1.8 + 32);
   int pressure = (int)round(pressureHectoPascals * 10);
   int humidity = (int)round(humidityUnrounded);
-  //gps and wind later
+  //wind later
 
   char humBuff[16];
   char tempBuff[16];
   char pressBuff[16];
-  //gps and wind later
+  char latBuff[16] = "...";
+  char lngBuff[16] = "...";
+  //wind later
 
   if (temperatureC > -99) {
     snprintf(tempBuff, sizeof(tempBuff), "t%03d", temperature % 1000); 
@@ -150,10 +165,19 @@ char* BalloonController::formatReadings(SensorReadings readings) {
   if (humidity > -1) {
     snprintf(humBuff, sizeof(humBuff), "h%02d", humidity % 100);
   }
-  //gps and wind later
+  if (lat > -12345678901.23) {
+    int latDeg = (int)lat;
+    double latMin = (fabs(data.latitude) - abs(latDeg)) * 60.0;
+    snprintf(latBuff, sizeof(latBuff), "%02d%05.2f%c", abs(latDeg), latMin, (data.latitude >= 0) ? 'N' : 'S';
+
+    int lngDeg = (int)lng;
+    double lngMin = (fabs(data.longitude) - abs(lngDeg)) * 60.0;
+    snprintf(lngBuff, sizeof(lngBuff), "%02d%05.2f%c", abs(lngDeg), lngMin, (data.longitude >= 0) ? 'E' : 'W';
+  }
+  //wind later
 
   char resultBuff[23 + strlen(tempBuff) + strlen(pressBuff) + strlen(humBuff) + 2];
-  snprintf(resultBuff, sizeof(resultBuff), "@......z.../..._.../...%s%s%s", tempBuff, humBuff, pressBuff);
+  snprintf(resultBuff, sizeof(resultBuff), "@......z%s/%s_.../...%s%s%s", latBuff, lngBuff, tempBuff, humBuff, pressBuff);
 
   return resultBuff;
 }
