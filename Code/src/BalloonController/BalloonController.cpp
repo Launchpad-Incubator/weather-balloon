@@ -85,6 +85,25 @@ void BalloonController::_initMCP() {
   }
 }
 
+char* BalloonController::_sendSA8Command(char* command) {
+  Serial1.print("AT+%s\r\n", command);
+  while(!Serial1.available()) { delay(10); }
+
+  String response = Serial1.readStringUntil('\n');
+  response.trim();
+  return response.substring(1).toCharArray();
+}
+
+void BalloonController::_initSA8() {
+  Serial1.begin(9600);
+
+  if (_sendSA8Command("DMOCONNECT") != "DMOCONNECT:0") {
+    _setState(SystemState::ERR);
+    log.error("sa818s", "Error initializing (Failed handshake)");
+  }
+  _sendSA8Command("DMOSETGROUP");
+}
+
 SensorReadings BalloonController::readSensors() {
   float humidity = dht.readHumidity();
   float temperature = bmp.readTemperature();
