@@ -59,8 +59,9 @@ class BalloonController {
 public:
   BalloonController();
   SensorReadings readSensors();
-  char *formatReadings(SensorReadings);
+  char *formatReadings(SensorReadings readings);
   SystemState getState();
+  char *sendData(char *packets[]);
 
 private:
   void _setState(SystemState newState);
