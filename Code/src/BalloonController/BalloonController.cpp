@@ -126,6 +126,8 @@ SensorReadings BalloonController::readSensors() {
     result.latitude = NAN;
     result.longitude = NAN;
     result.wind_dir = NAN;
+    _setState(SystemState:ERR);
+    log.error("main", "An error occurred trying to read the GPS");
   }
   
   return result;
@@ -171,6 +173,10 @@ char* BalloonController::formatReadings(SensorReadings readings) {
   snprintf(resultBuff, sizeof(resultBuff), "@......z%s/%s_.../...%s%s%s", latBuff, lngBuff, tempBuff, humBuff, pressBuff);
 
   return resultBuff;
+}
+
+void BalloonController::sendData(char *packets[]) {
+  // add transmitter and dac and stuff later
 }
 
 BalloonController::BalloonController() {
