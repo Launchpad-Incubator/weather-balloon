@@ -85,7 +85,7 @@ void BalloonController::_initMCP() {
   }
 }
 
-SensorReadings BaloonController::readSensors() {
+SensorReadings BalloonController::readSensors() {
   float humidity = dht.readHumidity();
   float temperature = bmp.readTemperature();
   float pressure = bmp.readPressure();
@@ -125,7 +125,7 @@ SensorReadings BaloonController::readSensors() {
   return result;
 }
 
-char* formatReadings(SensorReadings readings) {
+char* BalloonController::formatReadings(SensorReadings readings) {
   float temperatureC = readings.temperature;
   float rawHumidity = readings.humidity;
   float pressureHP = readings.pressure;
@@ -152,8 +152,10 @@ char* formatReadings(SensorReadings readings) {
   }
   //gps and wind later
 
-  char resultBuff[strlen(tempBuff) + strlen(pressBuff) + strlen(humBuff)];
-  snprintf(resultBuff, sizeof(resultBuff), )
+  char resultBuff[23 + strlen(tempBuff) + strlen(pressBuff) + strlen(humBuff) + 2];
+  snprintf(resultBuff, sizeof(resultBuff), "@......z.../..._.../...%s%s%s", tempBuff, humBuff, pressBuff);
+
+  return resultBuff;
 }
 
 BalloonController::BalloonController() {
