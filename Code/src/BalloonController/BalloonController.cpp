@@ -45,9 +45,9 @@ void BalloonController::_setState(SystemState newState) {
 
 void BalloonController::_initBMP() {
   if (bmp.begin(0x76) || bmp.begin(0x77)) {
-    log.log(LogLevel::INFO, "bmp280", "Initialized over I2C.");
+    log.info("bmp280", "Initialized over I2C.");
   } else {
-    log.log(LogLevel::ERR, "bmp280", "Error initializing. Check wiring.");
+    log.error("bmp280", "Error initializing. Check wiring.");
     _setState(SystemState::ERR);
   }
 
@@ -68,19 +68,19 @@ void BalloonController::_initDHT() {
   float t = dht.readTemperature();
 
   if (isnan(h) || isnan(t)) {
-    log.log(
-        LogLevel::ERR, "dht22",
+    log.error(
+        "dht22",
         "Error reading data. Check wiring.\nHumidity: %f\nTemperature: %f\n",
         [ h, t ]);
     _setState(SystemState::ERR);
   } else {
-    log.log(LogLevel::INFO, "dht22", "Connected and Sending Data.");
+    log.info("dht22", "Connected and Sending Data.");
   }
 }
 
 void BalloonController::_initMCP() {
   if (!mcp.begin(0x64)) {
-    log.log(LogLevel::ERR, "mcp4728", "Error initializing.");
+    log.error("mcp4728", "Error initializing.");
     _setState(SystemState::ERR);
   }
 }
@@ -93,7 +93,7 @@ BalloonController::BalloonController() {
   while (!Serial.available())
     delay(10);
 
-  log.log(LogLevel::INFO, "main", "Initializing system...");
+  log.info("main", "Initializing system...");
 
   Wire.begin();
 
@@ -103,23 +103,22 @@ BalloonController::BalloonController() {
   _initDHT();
 
   if (getState() == SystemState::ERR) {
-    log.log(LogLevel::ERR, "main", "An error occurred during setup. Halting.");
+    log.error("main", "An error occurred during setup. Halting.");
     while (true)
       delay(100);
   }
 
-  log.log(LogLevel::INFO, "main", "All systems initialized.");
+  log.info("main", "All systems initialized.");
   _setState(SystemState::OK);
 }
 
 void BalloonController::_initTimeSync() {
   WiFi.mode(WIFI_STA);
-  log.log(LogLevel::INFO, "time-sync", "Syncing time...");
+  log.info("time-sync", "Syncing time...");
 
   for (int i = 0; i < sizeof(_networks); i++) {
     const net = nets[i];
-    log.log(LogLevel::DEBUG, "time-sync", "Attempting to connect to %s",
-            [net.ssid]);
+    log.debug("time-sync", "Attempting to connect to %s", [net.ssid]);
     WiFi.begin(net.pass, net.ssid);
 
     unsigned long startAttemptTime = millis();
@@ -133,16 +132,15 @@ void BalloonController::_initTimeSync() {
     Serial.println();
 
     if (WiFi.status() == WL_CONNECTED) {
-      log.log(LogLevel::INFO, "time-sync", "Connected to %s\n",
-              [WiFi.SSID().c_str()]);
+      log.info("time-sync", "Connected to %s\n", [WiFi.SSID().c_str()]);
       configTime(0, 0, NTP_SERVER);
       WiFi.disconnect();
       return;
     }
 
-    log.log(LogLevel::WARN, "time-sync",
-            "Connection attempt failed to network: %s\n", [net.ssid]);
+    log.warning("time-sync", "Connection attempt failed to network: %s\n",
+                [net.ssid]);
   }
 
-  log.log(LogLevel::ERR, "time-sync", "All connection attempts failed.");
+  log.error("time-sync", "All connection attempts failed.");
 }

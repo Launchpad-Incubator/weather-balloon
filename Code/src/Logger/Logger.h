@@ -25,10 +25,14 @@ const char *logLevelStrings[] = {"DEBUG", "INFO", "WARN", "ERROR"};
 class Logger {
 public:
   Logger(HardwareSerial serial);
-  void log(LogLevel severity, const char *task, const char *msg,
-           const char *fmts[] = nullptr);
+  void debug(const char *task, const char *msg, const char *fmts[] = nullptr);
+  void info(const char *task, const char *msg, const char *fmts[] = nullptr);
+  void warning(const char *task, const char *msg, const char *fmts[] = nullptr);
+  void error(const char *task, const char *msg, const char *fmts[] = nullptr);
 
 private:
+  void _log(LogLevel severity, const char *task, const char *msg,
+            const char *fmts[] = nullptr);
   const char *_getLogLevelString(LogLevel level);
   HardwareSerial _uart;
 }
