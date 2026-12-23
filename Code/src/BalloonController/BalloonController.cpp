@@ -90,11 +90,12 @@ SensorReadings BaloonController::readSensors() {
   float temperature = bmp.readTemperature();
   float pressure = bmp.readPressure();
   // wind stuff later
+  // gps
 
   SensorReadings result;
 
   if (isnan(temperature)) {
-    result.temperature = -1;
+    result.temperature = -99;
     _setState(SystemState:ERR);
     log.error("main", "An error occurred trying to read the BMP");
   } else {
@@ -119,20 +120,40 @@ SensorReadings BaloonController::readSensors() {
   }
 
   // wind later
+  // gps do soon
   
   return result;
 }
 
 char* formatReadings(SensorReadings readings) {
-  float temperatureCelsius = readings.temperature;
-  float humidityUnrounded = readings.humidity;
-  float pressureHectoPascals = readings.pressure;
-
+  float temperatureC = readings.temperature;
+  float rawHumidity = readings.humidity;
+  float pressureHP = readings.pressure;
+  //gps and wind later
+  
   int temperature = (int)round(temperatureCelsius * 1.8 + 32);
   int pressure = (int)round(pressureHectoPascals * 10);
   int humidity = (int)round(humidityUnrounded);
+  //gps and wind later
 
-  //write stuff to the array
+  char humBuff[16];
+  char tempBuff[16];
+  char pressBuff[16];
+  //gps and wind later
+
+  if (temperatureC > -99) {
+    snprintf(tempBuff, sizeof(tempBuff), "t%03d", temperature % 1000); 
+  }
+  if (pressure > -1) {
+    snprintf(pressBuff, sizeof(pressBuff), "b%05d", pressure % 100000); 
+  }
+  if (humidity > -1) {
+    snprintf(humBuff, sizeof(humBuff), "h%02d", humidity % 100);
+  }
+  //gps and wind later
+
+  char resultBuff[strlen(tempBuff) + strlen(pressBuff) + strlen(humBuff)];
+  snprintf(resultBuff, sizeof(resultBuff), )
 }
 
 BalloonController::BalloonController() {
