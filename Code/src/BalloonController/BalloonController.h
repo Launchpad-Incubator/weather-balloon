@@ -89,6 +89,7 @@ private:
   // Helpers
   Logger _log(Serial);
   SystemState _state;
+  char *_sendSA8Command();
 };
 
 #endif // !BalloonController_h
